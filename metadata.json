@@ -1,0 +1,6 @@
+{
+  "name": "MedShelf",
+  "description": "Clean, mobile-friendly medicine inventory and usage tracker with low-stock alerts, usage logs, CSV exports, and JSON backup stored locally in your browser.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
