@@ -1,5 +1,13 @@
 import {useState, type FormEvent} from 'react';
-import {MEDICINE_CATEGORIES, type Medicine, type MedicineCategory} from '../../types';
+import {
+  DISTRICT_BLOCKS,
+  MEDICINE_CATEGORIES,
+  type BlockStockMap,
+  type DistrictBlock,
+  type Medicine,
+  type MedicineCategory,
+} from '../../types';
+import {getShortBlockName} from '../../utils/storage';
 import {ModalShell} from './ModalShell';
 
 export interface MedicineFormValues {
@@ -8,6 +16,7 @@ export interface MedicineFormValues {
   totalStock: number;
   lowStockThreshold: number;
   expiryDate: string;
+  blockStocks?: Partial<BlockStockMap>;
   note: string;
 }
 
@@ -33,10 +42,31 @@ export function MedicineFormModal({
     initialMedicine ? String(initialMedicine.lowStockThreshold) : '5',
   );
   const [expiryDate, setExpiryDate] = useState(initialMedicine?.expiryDate ?? '');
+  const [blockInputs, setBlockInputs] = useState<Record<DistrictBlock, string>>(() => {
+    const initial = {} as Record<DistrictBlock, string>;
+    for (const block of DISTRICT_BLOCKS) {
+      const val = initialMedicine?.blockStocks?.[block];
+      initial[block] = val !== undefined ? String(val) : '';
+    }
+    return initial;
+  });
   const [note, setNote] = useState(initialMedicine?.note ?? '');
   const [error, setError] = useState<string | null>(null);
 
   const usedAlready = initialMedicine?.usedQuantity ?? 0;
+
+  const handleBlockChange = (block: DistrictBlock, value: string) => {
+    const next = {...blockInputs, [block]: value};
+    setBlockInputs(next);
+    const hasAny = DISTRICT_BLOCKS.some((b) => next[b].trim() !== '');
+    if (hasAny) {
+      const sum = DISTRICT_BLOCKS.reduce((acc, b) => {
+        const parsed = Number(next[b]);
+        return acc + (Number.isFinite(parsed) && parsed >= 0 ? Math.floor(parsed) : 0);
+      }, 0);
+      setTotalStock(String(sum));
+    }
+  };
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -71,12 +101,32 @@ export function MedicineFormModal({
       return;
     }
 
+    const hasAnyBlock = DISTRICT_BLOCKS.some((b) => blockInputs[b].trim() !== '');
+    let blockStocks: Partial<BlockStockMap> | undefined;
+    if (hasAnyBlock) {
+      blockStocks = {};
+      for (const block of DISTRICT_BLOCKS) {
+        const raw = blockInputs[block].trim();
+        if (raw === '') {
+          blockStocks[block] = 0;
+          continue;
+        }
+        const parsed = Number(raw);
+        if (!Number.isInteger(parsed) || parsed < 0) {
+          setError(`${block} stock must be a whole number of 0 or more.`);
+          return;
+        }
+        blockStocks[block] = parsed;
+      }
+    }
+
     onSave({
       name: trimmedName,
       category,
       totalStock: parsedTotal,
       lowStockThreshold: parsedThreshold,
       expiryDate,
+      blockStocks,
       note: note.trim(),
     });
   };
@@ -189,6 +239,38 @@ export function MedicineFormModal({
               placeholder="5"
               className="w-full h-10 px-3 font-mono text-sm bg-white border border-slate-200 rounded-lg text-slate-900 tabular-nums focus:outline-none focus:ring-2 focus:ring-teal-600/30 focus:border-teal-600"
             />
+          </div>
+        </div>
+
+        <div className="p-3.5 bg-slate-50/80 border border-slate-200 rounded-lg space-y-2.5">
+          <div className="flex items-baseline justify-between gap-2">
+            <p className="text-xs font-medium text-slate-700">
+              Block-wise Stock (District Alirajpur)
+            </p>
+            <span className="text-[11px] text-slate-500">Auto-sums Total Stock</span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+            {DISTRICT_BLOCKS.map((block) => (
+              <div key={block}>
+                <label
+                  htmlFor={`med-block-${block}`}
+                  className="block text-[11px] font-medium text-slate-600 mb-1 truncate"
+                >
+                  {getShortBlockName(block)}
+                </label>
+                <input
+                  id={`med-block-${block}`}
+                  type="number"
+                  min={0}
+                  step={1}
+                  inputMode="numeric"
+                  value={blockInputs[block]}
+                  onChange={(e) => handleBlockChange(block, e.target.value)}
+                  placeholder="0"
+                  className="w-full h-9 px-2.5 font-mono text-xs bg-white border border-slate-200 rounded-md text-slate-900 tabular-nums focus:outline-none focus:ring-2 focus:ring-teal-600/30 focus:border-teal-600"
+                />
+              </div>
+            ))}
           </div>
         </div>
 

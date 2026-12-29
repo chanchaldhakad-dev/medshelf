@@ -1,6 +1,6 @@
 import {useMemo, useState, type FormEvent} from 'react';
 import {AlertCircle} from 'lucide-react';
-import type {Medicine} from '../../types';
+import {DISTRICT_BLOCKS, type DistrictBlock, type Medicine} from '../../types';
 import {
   formatNumber,
   getCurrentDateTimeLocal,
@@ -13,6 +13,7 @@ export interface LogUsageValues {
   quantity: number;
   usedBy: string;
   usedAt: string;
+  block?: DistrictBlock;
   note: string;
 }
 
@@ -43,6 +44,7 @@ export function LogUsageModal({
   const [quantity, setQuantity] = useState('1');
   const [usedBy, setUsedBy] = useState('');
   const [usedAt, setUsedAt] = useState(getCurrentDateTimeLocal);
+  const [block, setBlock] = useState<DistrictBlock | ''>('Block Jobat');
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -97,6 +99,7 @@ export function LogUsageModal({
       quantity: parsedQty,
       usedBy: trimmedPerson,
       usedAt,
+      block: block || undefined,
       note: note.trim(),
     });
   };
@@ -270,6 +273,28 @@ export function LogUsageModal({
                 ))}
               </div>
             )}
+          </div>
+
+          <div>
+            <label
+              htmlFor="usage-block"
+              className="block text-xs font-medium text-slate-700 mb-1.5"
+            >
+              Block (Optional)
+            </label>
+            <select
+              id="usage-block"
+              value={block}
+              onChange={(e) => setBlock(e.target.value as DistrictBlock | '')}
+              className="w-full h-10 px-3 text-sm bg-white border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600/30 focus:border-teal-600"
+            >
+              <option value="">General / Unspecified</option>
+              {DISTRICT_BLOCKS.map((b) => (
+                <option key={b} value={b}>
+                  {b}
+                </option>
+              ))}
+            </select>
           </div>
 
           <div>

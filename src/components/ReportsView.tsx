@@ -7,13 +7,14 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
-import type {Medicine, UsageEntry} from '../types';
+import {DISTRICT_BLOCKS, type Medicine, type UsageEntry} from '../types';
 import {formatNumber, getRemainingStock, getStockStatus} from '../utils/formatters';
 import {
   exportBackupJson,
   exportInventoryToCsv,
   exportUsageLogsToCsv,
   getLastBackupAt,
+  getShortBlockName,
   parseBackupJson,
   type LoadedState,
 } from '../utils/storage';
@@ -67,6 +68,29 @@ export function ReportsView({
   const maxCategoryRemaining = useMemo(
     () => Math.max(1, ...categorySummary.map((item) => item.remaining)),
     [categorySummary],
+  );
+
+  const blockSummary = useMemo(() => {
+    return DISTRICT_BLOCKS.map((block) => {
+      let itemCount = 0;
+      let totalAllocated = 0;
+      for (const med of medicines) {
+        const qty = med.blockStocks?.[block] ?? 0;
+        if (qty > 0) {
+          itemCount += 1;
+          totalAllocated += qty;
+        }
+      }
+      const usedInBlock = usageLogs
+        .filter((entry) => entry.block === block)
+        .reduce((sum, entry) => sum + entry.quantity, 0);
+      return {block, itemCount, totalAllocated, usedInBlock};
+    });
+  }, [medicines, usageLogs]);
+
+  const maxBlockAllocated = useMemo(
+    () => Math.max(1, ...blockSummary.map((item) => item.totalAllocated)),
+    [blockSummary],
   );
 
   const handleExportInventory = () => {
@@ -136,7 +160,7 @@ export function ReportsView({
                 <p className="text-sm font-medium text-slate-900">Medicine Inventory</p>
                 <p className="text-xs text-slate-500 tabular-nums">
                   {formatNumber(medicines.length)}{' '}
-                  {medicines.length === 1 ? 'medicine' : 'medicines'} · Stock levels, thresholds &amp; expiry
+                  {medicines.length === 1 ? 'medicine' : 'medicines'} · All 5 blocks, stock &amp; expiry
                 </p>
               </div>
               <button
@@ -268,6 +292,44 @@ export function ReportsView({
           </div>
         </section>
       </div>
+
+      {/* Block-wise Summary (District Alirajpur) */}
+      <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <div className="px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 className="font-display text-base font-semibold text-slate-900">
+              District Alirajpur — Block Summary
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Stock allocated and dispensed across all 5 blocks.
+            </p>
+          </div>
+          <span className="text-xs text-slate-500 tabular-nums">5 blocks</span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-slate-100">
+          {blockSummary.map((item) => {
+            const widthPct = Math.round((item.totalAllocated / maxBlockAllocated) * 100);
+            return (
+              <div key={item.block} className="p-4 sm:p-5 space-y-2">
+                <p className="text-xs font-medium text-slate-600">{getShortBlockName(item.block)}</p>
+                <p className="font-display text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">
+                  {formatNumber(item.totalAllocated)}
+                </p>
+                <p className="text-[11px] text-slate-500 tabular-nums">
+                  {item.itemCount} {item.itemCount === 1 ? 'item' : 'items'} · {formatNumber(item.usedInBlock)} used
+                </p>
+                <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-teal-600 rounded-full transition-all duration-300"
+                    style={{width: `${item.totalAllocated === 0 ? 0 : Math.max(4, widthPct)}%`}}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
 
       {/* Operational Insights */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">

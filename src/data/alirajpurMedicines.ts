@@ -154,17 +154,23 @@ const ALIRAJPUR_MEDICINE_ROWS: readonly MedicineSeedRow[] = [
 
 export function createAlirajpurMedicines(): Medicine[] {
   const now = new Date().toISOString();
-  return ALIRAJPUR_MEDICINE_ROWS.map(([srNo, name, category, jobatStock, hasJobatValue]) => ({
+  return ALIRAJPUR_MEDICINE_ROWS.map(([srNo, name, category, jobatStock]) => ({
     id: `alirajpur-med-${srNo}`,
+    srNo,
     name,
     category,
     totalStock: jobatStock,
     usedQuantity: 0,
     lowStockThreshold: 5,
     expiryDate: '',
-    note: hasJobatValue
-      ? `District Alirajpur #${srNo} · Block Jobat: ${jobatStock}`
-      : `District Alirajpur #${srNo}`,
+    blockStocks: {
+      'Block Udaygarh': 0,
+      'Block Sondwa': 0,
+      'Block Kathiwada': 0,
+      'Block Jobat': jobatStock,
+      'Block Alirajpur': 0,
+    },
+    note: `District Alirajpur #${srNo}`,
     isSample: false,
     createdAt: now,
     updatedAt: now,

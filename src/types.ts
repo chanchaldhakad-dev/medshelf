@@ -19,21 +19,40 @@ export const MEDICINE_CATEGORIES: MedicineCategory[] = [
   'Other',
 ];
 
+export type DistrictBlock =
+  | 'Block Udaygarh'
+  | 'Block Sondwa'
+  | 'Block Kathiwada'
+  | 'Block Jobat'
+  | 'Block Alirajpur';
+
+export const DISTRICT_BLOCKS: DistrictBlock[] = [
+  'Block Udaygarh',
+  'Block Sondwa',
+  'Block Kathiwada',
+  'Block Jobat',
+  'Block Alirajpur',
+];
+
+export type BlockStockMap = Record<DistrictBlock, number>;
+
 export type StockStatus = 'In Stock' | 'Low Stock' | 'Out of Stock';
 
 export type ActiveTab = 'inventory' | 'history' | 'reports';
 
-export type SortField = 'name' | 'remaining' | 'used' | 'expiryDate' | 'category';
+export type SortField = 'srNo' | 'name' | 'remaining' | 'used' | 'expiryDate' | 'category';
 export type SortDirection = 'asc' | 'desc';
 
 export interface Medicine {
   id: string;
+  srNo?: number;
   name: string;
   category: MedicineCategory;
   totalStock: number;
   usedQuantity: number;
   lowStockThreshold: number;
   expiryDate: string; // YYYY-MM-DD or ''
+  blockStocks?: Partial<BlockStockMap>;
   note?: string;
   isSample?: boolean;
   createdAt: string;
@@ -47,6 +66,7 @@ export interface UsageEntry {
   quantity: number;
   usedBy: string;
   usedAt: string; // YYYY-MM-DDTHH:mm
+  block?: DistrictBlock;
   note?: string;
   isSample?: boolean;
   createdAt: string;

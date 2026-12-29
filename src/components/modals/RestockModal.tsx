@@ -1,11 +1,11 @@
 import {useState, type FormEvent} from 'react';
-import type {Medicine} from '../../types';
+import {DISTRICT_BLOCKS, type DistrictBlock, type Medicine} from '../../types';
 import {formatNumber, getRemainingStock} from '../../utils/formatters';
 import {ModalShell} from './ModalShell';
 
 interface RestockModalProps {
   medicine: Medicine;
-  onRestock: (quantityToAdd: number, newExpiryDate?: string) => void;
+  onRestock: (quantityToAdd: number, newExpiryDate?: string, block?: DistrictBlock) => void;
   onClose: () => void;
 }
 
@@ -14,6 +14,7 @@ const QUICK_ADD_OPTIONS = [5, 10, 20, 50];
 export function RestockModal({medicine, onRestock, onClose}: RestockModalProps) {
   const [quantityToAdd, setQuantityToAdd] = useState('10');
   const [expiryDate, setExpiryDate] = useState(medicine.expiryDate);
+  const [block, setBlock] = useState<DistrictBlock | ''>('Block Jobat');
   const [error, setError] = useState<string | null>(null);
 
   const currentRemaining = getRemainingStock(medicine);
@@ -29,7 +30,7 @@ export function RestockModal({medicine, onRestock, onClose}: RestockModalProps) 
       return;
     }
 
-    onRestock(parsedAdd, expiryDate);
+    onRestock(parsedAdd, expiryDate, block || undefined);
   };
 
   return (
@@ -107,6 +108,28 @@ export function RestockModal({medicine, onRestock, onClose}: RestockModalProps) 
               </button>
             ))}
           </div>
+        </div>
+
+        <div>
+          <label
+            htmlFor="restock-block"
+            className="block text-xs font-medium text-slate-700 mb-1.5"
+          >
+            Add to Block (Optional)
+          </label>
+          <select
+            id="restock-block"
+            value={block}
+            onChange={(e) => setBlock(e.target.value as DistrictBlock | '')}
+            className="w-full h-10 px-3 text-sm bg-white border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600/30 focus:border-teal-600"
+          >
+            <option value="">General (no block)</option>
+            {DISTRICT_BLOCKS.map((b) => (
+              <option key={b} value={b}>
+                {b} ({formatNumber(medicine.blockStocks?.[b] ?? 0)} currently)
+              </option>
+            ))}
+          </select>
         </div>
 
         <div>

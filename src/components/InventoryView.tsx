@@ -12,12 +12,15 @@ import {
   Trash2,
 } from 'lucide-react';
 import {
+  DISTRICT_BLOCKS,
   MEDICINE_CATEGORIES,
+  type DistrictBlock,
   type Medicine,
   type SortDirection,
   type SortField,
   type StockStatus,
 } from '../types';
+import {getShortBlockName} from '../utils/storage';
 import {
   formatNumber,
   formatShortDate,
@@ -58,6 +61,7 @@ export function InventoryView({
 }: InventoryViewProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('All');
+  const [blockFilter, setBlockFilter] = useState<DistrictBlock | 'All'>('All');
   const [sortField, setSortField] = useState<SortField>('name');
   const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
 
@@ -84,6 +88,10 @@ export function InventoryView({
         return false;
       }
 
+      if (blockFilter !== 'All' && (med.blockStocks?.[blockFilter] ?? 0) <= 0) {
+        return false;
+      }
+
       if (statusFilter !== 'All') {
         const status = getStockStatus(med);
         if (statusFilter === 'Needs Attention') {
@@ -99,6 +107,11 @@ export function InventoryView({
     filtered.sort((a, b) => {
       const multiplier = sortDirection === 'asc' ? 1 : -1;
       switch (sortField) {
+        case 'srNo': {
+          const aVal = a.srNo ?? Number.MAX_SAFE_INTEGER;
+          const bVal = b.srNo ?? Number.MAX_SAFE_INTEGER;
+          return (aVal - bVal) * multiplier;
+        }
         case 'name':
           return a.name.localeCompare(b.name) * multiplier;
         case 'category':
@@ -118,14 +131,18 @@ export function InventoryView({
     });
 
     return filtered;
-  }, [medicines, searchQuery, categoryFilter, statusFilter, sortField, sortDirection]);
+  }, [medicines, searchQuery, categoryFilter, blockFilter, statusFilter, sortField, sortDirection]);
 
   const hasActiveFilters =
-    searchQuery.trim() !== '' || categoryFilter !== 'All' || statusFilter !== 'All';
+    searchQuery.trim() !== '' ||
+    categoryFilter !== 'All' ||
+    blockFilter !== 'All' ||
+    statusFilter !== 'All';
 
   const resetFilters = () => {
     setSearchQuery('');
     setCategoryFilter('All');
+    setBlockFilter('All');
     onStatusFilterChange('All');
   };
 
@@ -176,12 +193,12 @@ export function InventoryView({
               />
             </div>
 
-            <div className="grid grid-cols-2 sm:flex sm:items-center gap-2.5">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2.5">
               <select
                 value={categoryFilter}
                 onChange={(e) => setCategoryFilter(e.target.value)}
                 aria-label="Filter by category"
-                className="h-10 px-3 text-sm bg-white border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-600/30 focus:border-teal-600"
+                className="h-10 px-3 py-0 leading-normal text-sm bg-white border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-600/30 focus:border-teal-600"
               >
                 <option value="All">All Categories</option>
                 {MEDICINE_CATEGORIES.map((category) => (
@@ -192,10 +209,24 @@ export function InventoryView({
               </select>
 
               <select
+                value={blockFilter}
+                onChange={(e) => setBlockFilter(e.target.value as DistrictBlock | 'All')}
+                aria-label="Filter by block"
+                className="h-10 px-3 py-0 leading-normal text-sm bg-white border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-600/30 focus:border-teal-600"
+              >
+                <option value="All">All Blocks</option>
+                {DISTRICT_BLOCKS.map((block) => (
+                  <option key={block} value={block}>
+                    {block}
+                  </option>
+                ))}
+              </select>
+
+              <select
                 value={statusFilter}
                 onChange={(e) => onStatusFilterChange(e.target.value as StatusFilter)}
                 aria-label="Filter by stock status"
-                className="h-10 px-3 text-sm bg-white border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-600/30 focus:border-teal-600"
+                className="col-span-2 sm:col-span-1 h-10 px-3 py-0 leading-normal text-sm bg-white border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-600/30 focus:border-teal-600"
               >
                 <option value="All">All Statuses</option>
                 <option value="Needs Attention">Low &amp; Out of Stock</option>
@@ -355,6 +386,24 @@ export function InventoryView({
                               {med.note}
                             </div>
                           )}
+                          {med.blockStocks && (
+                            <div className="mt-1.5 flex flex-wrap gap-1">
+                              {DISTRICT_BLOCKS.filter((b) => (med.blockStocks?.[b] ?? 0) > 0).map(
+                                (b) => (
+                                  <span
+                                    key={b}
+                                    className={`inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-mono tabular-nums ${
+                                      blockFilter === b
+                                        ? 'bg-teal-100 text-teal-900 font-medium'
+                                        : 'bg-slate-100 text-slate-600'
+                                    }`}
+                                  >
+                                    {getShortBlockName(b)}: {formatNumber(med.blockStocks?.[b] ?? 0)}
+                                  </span>
+                                ),
+                              )}
+                            </div>
+                          )}
                         </td>
                         <td className="py-3.5 px-3 text-slate-600 whitespace-nowrap">
                           {med.category}
@@ -491,6 +540,26 @@ export function InventoryView({
 
                     {med.note && <p className="text-xs text-slate-600">{med.note}</p>}
 
+                    {med.blockStocks &&
+                      DISTRICT_BLOCKS.some((b) => (med.blockStocks?.[b] ?? 0) > 0) && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {DISTRICT_BLOCKS.filter((b) => (med.blockStocks?.[b] ?? 0) > 0).map(
+                            (b) => (
+                              <span
+                                key={b}
+                                className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono tabular-nums ${
+                                  blockFilter === b
+                                    ? 'bg-teal-100 text-teal-900 font-medium'
+                                    : 'bg-slate-100 text-slate-700'
+                                }`}
+                              >
+                                {getShortBlockName(b)}: {formatNumber(med.blockStocks?.[b] ?? 0)}
+                              </span>
+                            ),
+                          )}
+                        </div>
+                      )}
+
                     <div className="grid grid-cols-4 gap-2 pt-1 text-xs">
                       <div>
                         <p className="text-slate-500">Total</p>
@@ -571,8 +640,13 @@ export function InventoryView({
                 Showing {filteredMedicines.length} of {medicines.length}{' '}
                 {medicines.length === 1 ? 'medicine' : 'medicines'}
               </span>
-              {statusFilter !== 'All' && (
-                <span>Filtered by: {statusFilter}</span>
+              {(statusFilter !== 'All' || blockFilter !== 'All') && (
+                <span>
+                  Filtered by:{' '}
+                  {[blockFilter !== 'All' ? blockFilter : null, statusFilter !== 'All' ? statusFilter : null]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
               )}
             </div>
           </>

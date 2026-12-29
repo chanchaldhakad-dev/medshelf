@@ -1,7 +1,8 @@
 import {useMemo, useState} from 'react';
 import {Plus, RotateCcw, Search, Undo2} from 'lucide-react';
-import type {Medicine, UsageEntry} from '../types';
+import {DISTRICT_BLOCKS, type DistrictBlock, type Medicine, type UsageEntry} from '../types';
 import {formatDateTime, formatNumber} from '../utils/formatters';
+import {getShortBlockName} from '../utils/storage';
 
 interface UsageHistoryViewProps {
   usageLogs: UsageEntry[];
@@ -18,6 +19,7 @@ export function UsageHistoryView({
 }: UsageHistoryViewProps) {
   const [personFilter, setPersonFilter] = useState('');
   const [medicineFilter, setMedicineFilter] = useState('All');
+  const [blockFilter, setBlockFilter] = useState<DistrictBlock | 'All'>('All');
   const [dateFilter, setDateFilter] = useState('');
 
   const medicineNameOptions = useMemo(() => {
@@ -51,12 +53,15 @@ export function UsageHistoryView({
         if (medicineFilter !== 'All' && entry.medicineName !== medicineFilter) {
           return false;
         }
+        if (blockFilter !== 'All' && entry.block !== blockFilter) {
+          return false;
+        }
         if (dateFilter && !entry.usedAt.startsWith(dateFilter)) {
           return false;
         }
         return true;
       });
-  }, [usageLogs, personFilter, medicineFilter, dateFilter]);
+  }, [usageLogs, personFilter, medicineFilter, blockFilter, dateFilter]);
 
   const filteredTotalUnits = useMemo(
     () => sortedAndFiltered.reduce((sum, entry) => sum + entry.quantity, 0),
@@ -64,11 +69,15 @@ export function UsageHistoryView({
   );
 
   const hasFilters =
-    personFilter.trim() !== '' || medicineFilter !== 'All' || dateFilter !== '';
+    personFilter.trim() !== '' ||
+    medicineFilter !== 'All' ||
+    blockFilter !== 'All' ||
+    dateFilter !== '';
 
   const resetFilters = () => {
     setPersonFilter('');
     setMedicineFilter('All');
+    setBlockFilter('All');
     setDateFilter('');
   };
 
@@ -130,6 +139,20 @@ export function UsageHistoryView({
               {medicineNameOptions.map((name) => (
                 <option key={name} value={name}>
                   {name}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={blockFilter}
+              onChange={(e) => setBlockFilter(e.target.value as DistrictBlock | 'All')}
+              aria-label="Filter by block"
+              className="h-10 px-3 py-0 leading-normal text-sm bg-white border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-600/30 focus:border-teal-600"
+            >
+              <option value="All">All Blocks</option>
+              {DISTRICT_BLOCKS.map((block) => (
+                <option key={block} value={block}>
+                  {block}
                 </option>
               ))}
             </select>
@@ -226,6 +249,11 @@ export function UsageHistoryView({
                         </td>
                         <td className="py-3.5 px-3">
                           <div className="font-medium text-slate-900">{entry.medicineName}</div>
+                          {entry.block && (
+                            <span className="inline-flex items-center mt-1 px-1.5 py-0.5 rounded text-[11px] bg-teal-50 text-teal-800 font-medium">
+                              {getShortBlockName(entry.block)}
+                            </span>
+                          )}
                           {!medStillExists && (
                             <div className="text-[11px] text-slate-400 mt-0.5">
                               Removed from inventory
@@ -288,6 +316,11 @@ export function UsageHistoryView({
                     <div className="text-xs text-slate-600 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
                       <span className="text-slate-500">Used by:</span>
                       <span className="font-medium text-slate-800">{entry.usedBy}</span>
+                      {entry.block && (
+                        <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] bg-teal-50 text-teal-800 font-medium">
+                          {getShortBlockName(entry.block)}
+                        </span>
+                      )}
                       {!medStillExists && (
                         <>
                           <span aria-hidden="true">·</span>

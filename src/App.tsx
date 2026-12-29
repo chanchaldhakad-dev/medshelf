@@ -2,6 +2,7 @@ import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {AlertCircle, CheckCircle2, Info, X} from 'lucide-react';
 import {
   type ActiveTab,
+  type DistrictBlock,
   type Medicine,
   type ToastMessage,
   type UsageEntry,
@@ -100,6 +101,7 @@ export default function App() {
       usedQuantity: 0,
       lowStockThreshold: values.lowStockThreshold,
       expiryDate: values.expiryDate,
+      ...(values.blockStocks ? {blockStocks: values.blockStocks} : {}),
       note: values.note,
       isSample: false,
       createdAt: now,
@@ -122,6 +124,7 @@ export default function App() {
               totalStock: values.totalStock,
               lowStockThreshold: values.lowStockThreshold,
               expiryDate: values.expiryDate,
+              blockStocks: values.blockStocks,
               note: values.note,
               isSample: false,
               updatedAt: now,
@@ -143,25 +146,34 @@ export default function App() {
     medicine: Medicine,
     quantityToAdd: number,
     newExpiryDate?: string,
+    block?: DistrictBlock,
   ) => {
     const now = new Date().toISOString();
     setMedicines((prev) =>
-      prev.map((med) =>
-        med.id === medicine.id
+      prev.map((med) => {
+        if (med.id !== medicine.id) return med;
+        const nextBlockStocks = block
           ? {
-              ...med,
-              totalStock: med.totalStock + quantityToAdd,
-              expiryDate: newExpiryDate !== undefined ? newExpiryDate : med.expiryDate,
-              updatedAt: now,
+              ...(med.blockStocks ?? {}),
+              [block]: (med.blockStocks?.[block] ?? 0) + quantityToAdd,
             }
-          : med,
-      ),
+          : med.blockStocks;
+        return {
+          ...med,
+          totalStock: med.totalStock + quantityToAdd,
+          expiryDate: newExpiryDate !== undefined ? newExpiryDate : med.expiryDate,
+          ...(nextBlockStocks ? {blockStocks: nextBlockStocks} : {}),
+          updatedAt: now,
+        };
+      }),
     );
     setActiveModal(null);
     const updatedRemaining = getRemainingStock(medicine) + quantityToAdd;
     notify(
       'success',
-      `Restocked ${medicine.name} by +${formatNumber(quantityToAdd)} (${formatNumber(updatedRemaining)} left).`,
+      block
+        ? `Restocked ${medicine.name} in ${block} by +${formatNumber(quantityToAdd)} (${formatNumber(updatedRemaining)} left).`
+        : `Restocked ${medicine.name} by +${formatNumber(quantityToAdd)} (${formatNumber(updatedRemaining)} left).`,
     );
   };
 
@@ -189,6 +201,7 @@ export default function App() {
       quantity: values.quantity,
       usedBy: values.usedBy,
       usedAt: values.usedAt,
+      ...(values.block ? {block: values.block} : {}),
       note: values.note,
       isSample: false,
       createdAt: now,
@@ -398,8 +411,8 @@ export default function App() {
       {activeModal?.type === 'restock' && (
         <RestockModal
           medicine={activeModal.medicine}
-          onRestock={(qty, newExpiry) =>
-            handleRestockMedicine(activeModal.medicine, qty, newExpiry)
+          onRestock={(qty, newExpiry, block) =>
+            handleRestockMedicine(activeModal.medicine, qty, newExpiry, block)
           }
           onClose={() => setActiveModal(null)}
         />

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'medshelf-cache-v1';
+const CACHE_NAME = 'medshelf-cache-v2';
 const PRECACHE_URLS = [
   '/',
   '/index.html',
